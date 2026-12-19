@@ -24,7 +24,7 @@ enum NamiApp {
 class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var statusItem: NSStatusItem!
     var popover: NSPopover!
-    private var appState = AppState()
+    private let appState = AppState()
     var eventMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {

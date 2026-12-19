@@ -5,7 +5,7 @@ import SwiftUI
 
 private let logger = Logger(subsystem: "com.nami.app", category: "RadioPlayer")
 
-enum SignalQuality: Equatable {
+enum SignalQuality: String {
     case excellent
     case good
     case poor
@@ -17,9 +17,7 @@ enum SignalQuality: Equatable {
 final class RadioPlayer {
     private var player: AVPlayer?
     private var playerItem: AVPlayerItem?
-    private var statusObserver: NSKeyValueObservation?
-    private var bufferObserver: NSKeyValueObservation?
-    private var stallObserver: NSKeyValueObservation?
+    private var itemObservers: [NSKeyValueObservation] = []
     private var endObservers: [NSObjectProtocol] = []
     private var qualityTimer: Timer?
     @ObservationIgnored
@@ -52,11 +50,10 @@ final class RadioPlayer {
     @ObservationIgnored
     @AppStorage("volume") private var storedVolume: Double = 0.5
 
-    @ObservationIgnored
-    @AppStorage("stationId") private var storedStationId: String = Station.shonanBeachFM.id
+    private static let stationIdKey = "stationId"
 
     init() {
-        let savedId = UserDefaults.standard.string(forKey: "stationId") ?? Station.shonanBeachFM.id
+        let savedId = UserDefaults.standard.string(forKey: Self.stationIdKey)
         self.currentStation = Station.allStations.first { $0.id == savedId } ?? .shonanBeachFM
         startNetworkMonitoring()
     }
@@ -67,7 +64,7 @@ final class RadioPlayer {
             pause()
         }
         currentStation = station
-        storedStationId = station.id
+        UserDefaults.standard.set(station.id, forKey: Self.stationIdKey)
         logger.info("Station changed to \(station.name)")
         if wasPlaying {
             play()
@@ -110,18 +107,14 @@ final class RadioPlayer {
     private func startPlayback() {
         cleanupPlayer()
 
-        let assetOptions: [String: Any]
-        if let headers = currentStation.streamHTTPHeaders {
-            assetOptions = ["AVURLAssetHTTPHeaderFieldsKey": headers]
-        } else {
-            assetOptions = [:]
-        }
+        let assetOptions = currentStation.streamHTTPHeaders.map { ["AVURLAssetHTTPHeaderFieldsKey": $0] }
         let asset = AVURLAsset(url: currentStation.streamURL, options: assetOptions)
-        playerItem = AVPlayerItem(asset: asset)
-        player = AVPlayer(playerItem: playerItem)
+        let item = AVPlayerItem(asset: asset)
+        playerItem = item
+        player = AVPlayer(playerItem: item)
         player?.volume = volume
 
-        observePlayerStatus()
+        observe(item)
         startQualityMonitoring()
 
         player?.play()
@@ -221,35 +214,29 @@ final class RadioPlayer {
         guard let log = playerItem?.accessLog(),
               let event = log.events.last else { return }
 
-        observedBitrate = event.observedBitrate
+        if observedBitrate != event.observedBitrate { observedBitrate = event.observedBitrate }
         stallCount = event.numberOfStalls
     }
 
-    // MARK: - KVO Observers
+    // MARK: - Item Observers
 
-    private func observePlayerStatus() {
-        statusObserver = playerItem?.observe(\.status, options: [.new]) { [weak self] item, _ in
+    private func observe(_ item: AVPlayerItem) {
+        itemObservers = [\AVPlayerItem.isPlaybackLikelyToKeepUp, \.isPlaybackBufferEmpty].map { keyPath in
+            item.observe(keyPath, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in
+                    self?.updateSignalQuality()
+                }
+            }
+        }
+        itemObservers.append(item.observe(\.status, options: [.new]) { [weak self] item, _ in
             let status = item.status
             Task { @MainActor [weak self] in
                 self?.handleStatusChange(status, of: item)
             }
-        }
-
-        bufferObserver = playerItem?.observe(\.isPlaybackLikelyToKeepUp, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
-                self?.updateSignalQuality()
-            }
-        }
-
-        stallObserver = playerItem?.observe(\.isPlaybackBufferEmpty, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
-                self?.updateSignalQuality()
-            }
-        }
+        })
 
         // A live stream that drops after readyToPlay never reports .failed;
         // AVPlayer posts one of these instead.
-        guard let item = playerItem else { return }
         endObservers = [AVPlayerItem.failedToPlayToEndTimeNotification, AVPlayerItem.didPlayToEndTimeNotification]
             .map { name in
                 NotificationCenter.default.addObserver(forName: name, object: item, queue: .main) { [weak self] _ in
@@ -268,10 +255,7 @@ final class RadioPlayer {
     }
 
     private func updateSignalQuality() {
-        guard isPlaying, let item = playerItem else {
-            if signalQuality != .none { signalQuality = .none }
-            return
-        }
+        guard let item = playerItem else { return }
 
         let bufferScore: Int
         if item.isPlaybackBufferEmpty {
@@ -283,9 +267,7 @@ final class RadioPlayer {
         }
 
         let bitrateScore: Int
-        if observedBitrate <= 0 {
-            bitrateScore = 1
-        } else if observedBitrate >= Self.highBitrateThreshold {
+        if observedBitrate >= Self.highBitrateThreshold {
             bitrateScore = 3
         } else if observedBitrate >= Self.mediumBitrateThreshold {
             bitrateScore = 2
@@ -334,12 +316,8 @@ final class RadioPlayer {
     private func cleanupPlayer() {
         qualityTimer?.invalidate()
         qualityTimer = nil
-        statusObserver?.invalidate()
-        statusObserver = nil
-        bufferObserver?.invalidate()
-        bufferObserver = nil
-        stallObserver?.invalidate()
-        stallObserver = nil
+        itemObservers.forEach { $0.invalidate() }
+        itemObservers = []
         endObservers.forEach(NotificationCenter.default.removeObserver)
         endObservers = []
         player?.pause()
@@ -353,8 +331,7 @@ final class RadioPlayer {
     /// Whether a player, its item, KVO or end observers, or the quality timer
     /// are alive. Read by tests to check that cleanupPlayer() ran.
     var holdsPlayerResources: Bool {
-        player != nil || playerItem != nil || statusObserver != nil
-            || bufferObserver != nil || stallObserver != nil
+        player != nil || playerItem != nil || !itemObservers.isEmpty
             || !endObservers.isEmpty || qualityTimer != nil
     }
 

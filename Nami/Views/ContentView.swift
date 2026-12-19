@@ -126,16 +126,7 @@ struct ContentView: View {
         }
         .frame(width: 12, height: 8, alignment: .bottom)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Signal \(signalLabel(for: quality))")
-    }
-
-    private func signalLabel(for quality: SignalQuality) -> String {
-        switch quality {
-        case .excellent: "excellent"
-        case .good: "good"
-        case .poor: "poor"
-        case .none: "none"
-        }
+        .accessibilityLabel("Signal \(quality.rawValue)")
     }
 
     private func signalColor(for bar: Int, quality: SignalQuality) -> Color {
@@ -156,29 +147,38 @@ struct ContentView: View {
         Group {
             if appState.isReconnecting {
                 Text("Reconnecting…")
-                    .foregroundStyle(Theme.foam.opacity(0.5))
             } else if let error = appState.errorMessage {
                 Text(error)
                     .foregroundStyle(Theme.coral)
             } else if appState.isLoading {
                 Text("Connecting…")
-                    .foregroundStyle(Theme.foam.opacity(0.5))
             } else if appState.isPlaying {
-                (Text("Live").foregroundStyle(Theme.seafoam)
+                Text("Live").foregroundStyle(Theme.seafoam)
                     + Text(" · \(appState.currentStation.streamType)\(bitrateSuffix)")
-                    .foregroundStyle(Theme.foam.opacity(0.5)))
             } else {
                 Text("\(appState.currentStation.location) · \(appState.currentStation.streamType)")
-                    .foregroundStyle(Theme.foam.opacity(0.5))
             }
         }
         .font(.system(size: 10))
+        .foregroundStyle(Theme.foam.opacity(0.5))
         .lineLimit(1)
         .frame(height: 14)
     }
 
     private var bitrateSuffix: String {
         appState.streamBitrate > 0 ? " · \(Int(appState.streamBitrate / 1000)) kbps" : ""
+    }
+
+    private func stepButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 11))
+                .frame(width: 26, height: 26)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.foam.opacity(0.65))
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     private func sleepPresetChip(minutes: Int) -> some View {
@@ -246,13 +246,10 @@ struct ContentView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        signalBars(for: appState.isPlaying ? appState.signalQuality : .none)
+                        signalBars(for: appState.signalQuality)
                         Text(appState.currentStation.name)
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(
-                                appState.isPlaying && appState.signalQuality == .poor
-                                    ? Theme.coral : Theme.foam.opacity(0.9)
-                            )
+                            .foregroundStyle(appState.signalQuality == .poor ? Theme.coral : Theme.foam.opacity(0.9))
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 8))
                             .foregroundStyle(Theme.foam.opacity(0.4))
@@ -269,15 +266,7 @@ struct ContentView: View {
 
             // Controls
             HStack(spacing: 18) {
-                Button(action: { appState.previousStation() }) {
-                    Image(systemName: "backward.fill")
-                        .font(.system(size: 11))
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.foam.opacity(0.65))
-                .accessibilityLabel("Previous station")
-                .help("Previous station")
+                stepButton("Previous station", systemImage: "backward.fill") { appState.previousStation() }
 
                 Button(action: { appState.togglePlayback() }) {
                     ZStack {
@@ -298,15 +287,7 @@ struct ContentView: View {
                 .accessibilityLabel(appState.isPlaying ? "Pause" : "Play")
                 .help(appState.isPlaying ? "Pause" : "Play")
 
-                Button(action: { appState.nextStation() }) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 11))
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.foam.opacity(0.65))
-                .accessibilityLabel("Next station")
-                .help("Next station")
+                stepButton("Next station", systemImage: "forward.fill") { appState.nextStation() }
             }
             .padding(.bottom, 12)
 
@@ -316,17 +297,11 @@ struct ContentView: View {
                     .font(.system(size: 8))
                     .foregroundStyle(Theme.foam.opacity(0.45))
 
-                Slider(
-                    value: Binding(
-                        get: { Double(appState.volume) },
-                        set: { appState.volume = Float($0) }
-                    ),
-                    in: 0...1
-                )
-                .controlSize(.mini)
-                .tint(Theme.seafoam)
-                .accessibilityLabel("Volume")
-                .help("Volume")
+                Slider(value: Bindable(appState).volume, in: 0...1)
+                    .controlSize(.mini)
+                    .tint(Theme.seafoam)
+                    .accessibilityLabel("Volume")
+                    .help("Volume")
 
                 Image(systemName: "speaker.wave.3.fill")
                     .font(.system(size: 8))
@@ -338,8 +313,8 @@ struct ContentView: View {
             // Sleep Timer
             VStack(spacing: 8) {
                 Button {
-                    if appState.isSleepTimerActive {
-                        selectedTime = appState.sleepTimerEndDate ?? selectedTime
+                    if let endDate = appState.sleepTimerEndDate {
+                        selectedTime = endDate
                         showTimePicker = true
                     } else {
                         showTimePicker.toggle()
