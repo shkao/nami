@@ -57,7 +57,7 @@ jobs:
           mv Nami.zip $GITHUB_WORKSPACE/
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           name: Nami ${{ github.ref_name }}
           body: |
