@@ -117,20 +117,11 @@ final class AppState {
 
     func setSleepTimer(at targetTime: Date) {
         let calendar = Calendar.current
-        let hour = calendar.component(.hour, from: targetTime)
-        let minute = calendar.component(.minute, from: targetTime)
-
-        var components = calendar.dateComponents([.year, .month, .day], from: Date())
-        components.hour = hour
-        components.minute = minute
+        var components = calendar.dateComponents([.hour, .minute], from: targetTime)
         components.second = 0
-
-        var fireDate = calendar.date(from: components) ?? targetTime
-
-        if fireDate <= Date() {
-            fireDate = calendar.date(byAdding: .day, value: 1, to: fireDate) ?? fireDate
-        }
-
+        let fireDate = calendar.nextDate(
+            after: Date(), matching: components, matchingPolicy: .nextTimePreservingSmallerComponents
+        ) ?? targetTime
         scheduleSleepTimer(at: fireDate)
     }
 
