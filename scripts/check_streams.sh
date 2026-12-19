@@ -31,41 +31,31 @@ failures=0
 printf '%-18s %-7s %s\n' "STATION" "STATUS" "DETAIL"
 printf '%-18s %-7s %s\n' "-------" "------" "------"
 
-# Probe one URL once. Echoes "OK <detail>" or "FAIL <detail>".
+# Probe one URL once. Prints "HTTP <code>"; returns non-zero on failure.
 probe_once() {
   local url="$1"
-  local origin_args=()
+  local body_file code healthy
+  body_file="$(mktemp)"
+
+  local curl_args=(-s -o "$body_file" -w '%{http_code}' --max-time "$TIMEOUT" -A "$UA")
   if [[ "$url" == *"mtist.as.smartstream.ne.jp"* ]]; then
-    origin_args=(-H "Origin: ${SMARTSTREAM_ORIGIN}")
+    curl_args+=(-H "Origin: ${SMARTSTREAM_ORIGIN}")
   fi
 
   # HLS playlists are small: fetch in full and confirm it parses.
   # Icecast is an endless stream: grab a little and just confirm it opens.
-  local range_args=()
-  if [[ "$url" != *.m3u8 ]]; then
-    range_args=(-r 0-2047)
-  fi
-
-  local body_file code
-  body_file="$(mktemp)"
-  code="$(curl -s -o "$body_file" -w '%{http_code}' \
-    --max-time "$TIMEOUT" -A "$UA" ${origin_args[@]+"${origin_args[@]}"} \
-    ${range_args[@]+"${range_args[@]}"} "$url" 2>/dev/null)"
-
   if [[ "$url" == *.m3u8 ]]; then
-    if [[ "$code" == "200" ]] && grep -q "#EXTM3U" "$body_file"; then
-      echo "OK HTTP $code"
-    else
-      echo "FAIL HTTP $code"
-    fi
+    code="$(curl "${curl_args[@]}" "$url" 2>/dev/null)"
+    [[ "$code" == "200" ]] && grep -q "#EXTM3U" "$body_file"
   else
-    if [[ "$code" == "200" || "$code" == "206" ]]; then
-      echo "OK HTTP $code"
-    else
-      echo "FAIL HTTP $code"
-    fi
+    code="$(curl "${curl_args[@]}" -r 0-2047 "$url" 2>/dev/null)"
+    [[ "$code" == "200" || "$code" == "206" ]]
   fi
+  healthy=$?
+
   rm -f "$body_file"
+  echo "HTTP $code"
+  return "$healthy"
 }
 
 for entry in "${STATIONS[@]}"; do
@@ -73,16 +63,15 @@ for entry in "${STATIONS[@]}"; do
   url="${entry#*|}"
 
   # One retry absorbs transient CDN blips before declaring a station down.
-  result="$(probe_once "$url")"
-  if [[ "$result" == FAIL* ]]; then
+  status=OK
+  if ! detail="$(probe_once "$url")"; then
     sleep 2
-    result="$(probe_once "$url")"
+    if ! detail="$(probe_once "$url")"; then
+      status=FAIL
+      failures=$((failures + 1))
+    fi
   fi
-
-  status="${result%% *}"
-  detail="${result#* }"
   printf '%-18s %-7s %s\n' "$name" "$status" "$detail"
-  [[ "$status" == "FAIL" ]] && failures=$((failures + 1))
 done
 
 echo
