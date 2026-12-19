@@ -15,13 +15,6 @@ final class RadioPlayerTests: XCTestCase {
         XCTAssertNil(player.errorMessage)
     }
 
-    func testDefaultStation() {
-        let player = RadioPlayer()
-
-        XCTAssertNotNil(player.currentStation)
-        XCTAssertFalse(player.currentStation.id.isEmpty)
-    }
-
     func testVolumeGetterSetter() {
         let player = RadioPlayer()
 
@@ -42,6 +35,8 @@ final class RadioPlayerTests: XCTestCase {
 
         XCTAssertTrue(player.isLoading)
         XCTAssertTrue(player.isPlaying)
+        XCTAssertFalse(player.isReconnecting)
+        XCTAssertNil(player.errorMessage)
 
         player.pause()
     }
@@ -56,15 +51,6 @@ final class RadioPlayerTests: XCTestCase {
         XCTAssertFalse(player.isLoading)
         XCTAssertFalse(player.isReconnecting)
         XCTAssertEqual(player.signalQuality, .none)
-    }
-
-    func testSetStation() {
-        let player = RadioPlayer()
-        let newStation = Station.kamakuraFM
-
-        player.setStation(newStation)
-
-        XCTAssertEqual(player.currentStation, newStation)
     }
 
     func testSetStationWhilePlaying() {
@@ -104,40 +90,6 @@ final class RadioPlayerTests: XCTestCase {
         }
     }
 
-    func testSignalQualityEnum() {
-        let qualities: [SignalQuality] = [.excellent, .good, .poor, .none]
-        XCTAssertEqual(qualities.count, 4)
-
-        XCTAssertEqual(SignalQuality.excellent, SignalQuality.excellent)
-        XCTAssertNotEqual(SignalQuality.excellent, SignalQuality.poor)
-    }
-
-    func testPlayAndWaitForStatusChange() {
-        let player = RadioPlayer()
-        let expectation = XCTestExpectation(description: "Wait for status change")
-
-        player.play()
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 2.0)
-        player.pause()
-    }
-
-    func testCleanupAfterMultiplePlays() {
-        let player = RadioPlayer()
-
-        player.play()
-        player.pause()
-        player.play()
-        player.pause()
-
-        XCTAssertFalse(player.isPlaying)
-        XCTAssertEqual(player.signalQuality, .none)
-    }
-
     func testStationPersistence() {
         let player1 = RadioPlayer()
         let testStation = Station.fmSalus
@@ -145,35 +97,6 @@ final class RadioPlayerTests: XCTestCase {
 
         let player2 = RadioPlayer()
         XCTAssertEqual(player2.currentStation, testStation)
-    }
-
-    func testPlayWaitsForReadyState() {
-        let player = RadioPlayer()
-        let expectation = XCTestExpectation(description: "Wait for stream")
-
-        player.play()
-        XCTAssertTrue(player.isLoading)
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            expectation.fulfill()
-        }
-
-        wait(for: [expectation], timeout: 5.0)
-        player.pause()
-    }
-
-    func testErrorMessageInitiallyNil() {
-        let player = RadioPlayer()
-        XCTAssertNil(player.errorMessage)
-    }
-
-    func testPlayClearsErrorMessage() {
-        let player = RadioPlayer()
-
-        player.play()
-        XCTAssertNil(player.errorMessage)
-
-        player.pause()
     }
 
     func testInitializationUsesSavedStationOrDefaults() {
@@ -194,26 +117,6 @@ final class RadioPlayerTests: XCTestCase {
     }
 
     // MARK: - Reconnection Tests
-
-    func testPauseCancelsReconnect() {
-        let player = RadioPlayer()
-
-        player.play()
-        player.pause()
-
-        XCTAssertFalse(player.isReconnecting)
-    }
-
-    func testPlayResetsReconnectState() {
-        let player = RadioPlayer()
-
-        player.play()
-
-        // Fresh play should not be in reconnecting state
-        XCTAssertFalse(player.isReconnecting)
-
-        player.pause()
-    }
 
     func testHandleWakeWhileNotPlaying() {
         let player = RadioPlayer()

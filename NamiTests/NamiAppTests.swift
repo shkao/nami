@@ -11,13 +11,6 @@ final class NamiAppTests: XCTestCase {
         XCTAssertFalse(NSApplication.shared.delegate is AppDelegate)
     }
 
-    func testAppDelegateInitialization() {
-        let appDelegate = AppDelegate()
-
-        // AppDelegate should initialize without crashing
-        XCTAssertNotNil(appDelegate)
-    }
-
     func testSetupStatusItemCreatesButton() {
         let appDelegate = AppDelegate()
         appDelegate.setupStatusItem()
@@ -44,14 +37,6 @@ final class NamiAppTests: XCTestCase {
         XCTAssertTrue(appDelegate.popover.delegate === appDelegate)
         XCTAssertEqual(appDelegate.popover.behavior, .transient)
         XCTAssertTrue(appDelegate.popover.animates)
-    }
-
-    func testSetupEventMonitorCreatesMonitor() {
-        let appDelegate = AppDelegate()
-        appDelegate.setupEventMonitor()
-
-        // Should have created an event monitor
-        XCTAssertNotNil(appDelegate.eventMonitor)
     }
 
     func testPopoverFitsContentBeforeOpening() {

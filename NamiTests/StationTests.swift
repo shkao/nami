@@ -7,20 +7,6 @@ final class StationTests: XCTestCase {
         XCTAssertEqual(Station.allStations.count, 5)
     }
 
-    func testStationIdentifiable() {
-        let station = Station.shonanBeachFM
-        XCTAssertFalse(station.id.isEmpty)
-    }
-
-    func testStationEquatable() {
-        let station1 = Station.shonanBeachFM
-        let station2 = Station.shonanBeachFM
-        let station3 = Station.kamakuraFM
-
-        XCTAssertEqual(station1, station2)
-        XCTAssertNotEqual(station1, station3)
-    }
-
     func testStationStreamURLValid() {
         for station in Station.allStations {
             XCTAssertNotNil(station.streamURL.scheme)

@@ -13,6 +13,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertFalse(appState.isSleepTimerActive)
         XCTAssertNil(appState.sleepTimerEndDate)
         XCTAssertNil(appState.errorMessage)
+        XCTAssertEqual(appState.signalQuality, .none)
     }
 
     func testSleepTimerSetAndCancel() {
@@ -32,7 +33,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertNil(appState.sleepTimerEndDate)
     }
 
-    func testSleepTimerSchedulesForTomorrowIfTimeHasPassed() {
+    func testSleepTimerSchedulesForTomorrowIfTimeHasPassed() throws {
         let appState = AppState()
 
         let calendar = Calendar.current
@@ -41,11 +42,8 @@ final class AppStateTests: XCTestCase {
         appState.setSleepTimer(at: pastTime)
 
         XCTAssertTrue(appState.isSleepTimerActive)
-        XCTAssertNotNil(appState.sleepTimerEndDate)
-
-        if let endDate = appState.sleepTimerEndDate {
-            XCTAssertTrue(endDate > Date())
-        }
+        let endDate = try XCTUnwrap(appState.sleepTimerEndDate)
+        XCTAssertTrue(endDate > Date())
 
         appState.cancelSleepTimer()
     }
@@ -82,28 +80,15 @@ final class AppStateTests: XCTestCase {
         appState.pause()
         XCTAssertFalse(appState.isPlaying)
         XCTAssertFalse(appState.isLoading)
+        XCTAssertFalse(appState.isReconnecting)
     }
 
     func testCurrentStation() {
         let appState = AppState()
 
-        let initialStation = appState.currentStation
-        XCTAssertNotNil(initialStation)
-
         let newStation = Station.kamakuraFM
         appState.currentStation = newStation
         XCTAssertEqual(appState.currentStation, newStation)
-    }
-
-    func testNextStation() {
-        let appState = AppState()
-
-        appState.currentStation = Station.allStations[0]
-        let firstStation = appState.currentStation
-
-        appState.nextStation()
-        XCTAssertNotEqual(appState.currentStation, firstStation)
-        XCTAssertEqual(appState.currentStation, Station.allStations[1])
     }
 
     func testPreviousStation() {
@@ -115,15 +100,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentStation, Station.allStations[0])
     }
 
-    func testNextStationWrapsAround() {
-        let appState = AppState()
-
-        appState.currentStation = Station.allStations.last!
-
-        appState.nextStation()
-        XCTAssertEqual(appState.currentStation, Station.allStations[0])
-    }
-
     func testPreviousStationWrapsAround() {
         let appState = AppState()
 
@@ -131,12 +107,6 @@ final class AppStateTests: XCTestCase {
 
         appState.previousStation()
         XCTAssertEqual(appState.currentStation, Station.allStations.last!)
-    }
-
-    func testSignalQuality() {
-        let appState = AppState()
-
-        XCTAssertEqual(appState.signalQuality, .none)
     }
 
     func testSleepTimerReplace() {
@@ -157,7 +127,7 @@ final class AppStateTests: XCTestCase {
         appState.cancelSleepTimer()
     }
 
-    func testSleepTimerEndDateIsInFuture() {
+    func testSleepTimerEndDateIsInFuture() throws {
         let appState = AppState()
         let calendar = Calendar.current
 
@@ -165,44 +135,26 @@ final class AppStateTests: XCTestCase {
         appState.setSleepTimer(at: futureTime)
 
         XCTAssertTrue(appState.isSleepTimerActive)
-        XCTAssertNotNil(appState.sleepTimerEndDate)
-
-        if let endDate = appState.sleepTimerEndDate {
-            XCTAssertTrue(endDate > Date())
-            let diff = endDate.timeIntervalSinceNow
-            XCTAssertGreaterThan(diff, 29 * 60)
-            XCTAssertLessThan(diff, 31 * 60)
-        }
+        let endDate = try XCTUnwrap(appState.sleepTimerEndDate)
+        XCTAssertTrue(endDate > Date())
+        let diff = endDate.timeIntervalSinceNow
+        XCTAssertGreaterThan(diff, 29 * 60)
+        XCTAssertLessThan(diff, 31 * 60)
 
         appState.cancelSleepTimer()
     }
 
-    func testSleepTimerAfterIntervalKeepsSeconds() {
+    func testSleepTimerAfterIntervalKeepsSeconds() throws {
         let appState = AppState()
 
         let start = Date()
         appState.setSleepTimer(after: 90)
 
         XCTAssertTrue(appState.isSleepTimerActive)
-        XCTAssertNotNil(appState.sleepTimerEndDate)
-
-        if let endDate = appState.sleepTimerEndDate {
-            XCTAssertEqual(endDate.timeIntervalSince(start), 90, accuracy: 1)
-        }
+        let endDate = try XCTUnwrap(appState.sleepTimerEndDate)
+        XCTAssertEqual(endDate.timeIntervalSince(start), 90, accuracy: 1)
 
         appState.cancelSleepTimer()
-    }
-
-    func testPlayPauseCycle() {
-        let appState = AppState()
-
-        for _ in 0..<3 {
-            appState.play()
-            appState.pause()
-        }
-
-        XCTAssertFalse(appState.isPlaying)
-        XCTAssertFalse(appState.isLoading)
     }
 
     func testStationCycleThrough() {
@@ -247,19 +199,5 @@ final class AppStateTests: XCTestCase {
         )
 
         XCTAssertFalse(appState.isSleepTimerActive)
-    }
-
-    // MARK: - Reconnection Forwarding Tests
-
-    func testIsReconnectingInitiallyFalse() {
-        let appState = AppState()
-        XCTAssertFalse(appState.isReconnecting)
-    }
-
-    func testPauseClearsReconnecting() {
-        let appState = AppState()
-        appState.play()
-        appState.pause()
-        XCTAssertFalse(appState.isReconnecting)
     }
 }
