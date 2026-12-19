@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Kamakura FM and Chofu FM play again: the smartstream stations moved to a new host
+- Sleep timer set to a clock time no longer lands an hour off around a clock change
+
 ## [1.1.3] - 2026-11-01
 
 ### Fixed

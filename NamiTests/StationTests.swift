@@ -15,7 +15,7 @@ final class StationTests: XCTestCase {
     }
 
     func testSmartstreamStationsRequireOriginHeader() {
-        for station in Station.allStations where station.streamURL.host == "mtist.as.smartstream.ne.jp" {
+        for station in Station.allStations where station != .shonanBeachFM {
             XCTAssertEqual(station.streamHTTPHeaders?["Origin"], "https://listenradio.jp",
                            "\(station.name) needs the listenradio Origin header")
         }

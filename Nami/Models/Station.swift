@@ -14,7 +14,7 @@ struct Station: Identifiable, Equatable {
     /// The smartstream CDN behind these stations rejects requests without an
     /// Origin header, returning 403. Streams served elsewhere need no headers.
     var streamHTTPHeaders: [String: String]? {
-        streamURL.host == "mtist.as.smartstream.ne.jp"
+        streamURL.host == "lrst.smartstream.ne.jp"
             ? ["Origin": "https://listenradio.jp"]
             : nil
     }
@@ -24,7 +24,7 @@ struct Station: Identifiable, Equatable {
         name: "FM Blue Shonan",
         frequency: "78.5",
         location: "Yokosuka",
-        streamURL: URL(string: "https://mtist.as.smartstream.ne.jp/30019/livestream/playlist.m3u8")!
+        streamURL: URL(string: "https://lrst.smartstream.ne.jp/30019/livestream/playlist.m3u8")!
     )
 
     static let shonanBeachFM = Station(
@@ -40,7 +40,7 @@ struct Station: Identifiable, Equatable {
         name: "Kamakura FM",
         frequency: "82.8",
         location: "Kamakura",
-        streamURL: URL(string: "https://mtist.as.smartstream.ne.jp/30037/livestream/playlist.m3u8")!
+        streamURL: URL(string: "https://lrst.smartstream.ne.jp/30037/livestream/playlist.m3u8")!
     )
 
     static let chofuFM = Station(
@@ -48,7 +48,7 @@ struct Station: Identifiable, Equatable {
         name: "Chofu FM",
         frequency: "83.8",
         location: "Tokyo",
-        streamURL: URL(string: "https://mtist.as.smartstream.ne.jp/30039/livestream/playlist.m3u8")!
+        streamURL: URL(string: "https://lrst.smartstream.ne.jp/30039/livestream/playlist.m3u8")!
     )
 
     static let fmSalus = Station(
@@ -56,7 +56,7 @@ struct Station: Identifiable, Equatable {
         name: "FM Salus",
         frequency: "84.1",
         location: "Yokohama",
-        streamURL: URL(string: "https://mtist.as.smartstream.ne.jp/30048/livestream/playlist.m3u8")!
+        streamURL: URL(string: "https://lrst.smartstream.ne.jp/30048/livestream/playlist.m3u8")!
     )
 
     // Sorted by frequency: 78.5, 78.9, 82.8, 83.8, 84.1

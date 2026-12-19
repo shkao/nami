@@ -10,17 +10,17 @@
 # Usage:  scripts/check_streams.sh
 #
 # The station list mirrors Nami/Models/Station.swift. Keep them in sync: each
-# entry is  "Name|streamURL"  and any URL on mtist.as.smartstream.ne.jp gets
+# entry is  "Name|streamURL"  and any URL on lrst.smartstream.ne.jp gets
 # the Origin header that host now requires (see Station.streamHTTPHeaders).
 
 set -u
 
 STATIONS=(
-  "FM Blue Shonan|https://mtist.as.smartstream.ne.jp/30019/livestream/playlist.m3u8"
+  "FM Blue Shonan|https://lrst.smartstream.ne.jp/30019/livestream/playlist.m3u8"
   "Shonan Beach FM|https://shonanbeachfm.out.airtime.pro/shonanbeachfm_c"
-  "Kamakura FM|https://mtist.as.smartstream.ne.jp/30037/livestream/playlist.m3u8"
-  "Chofu FM|https://mtist.as.smartstream.ne.jp/30039/livestream/playlist.m3u8"
-  "FM Salus|https://mtist.as.smartstream.ne.jp/30048/livestream/playlist.m3u8"
+  "Kamakura FM|https://lrst.smartstream.ne.jp/30037/livestream/playlist.m3u8"
+  "Chofu FM|https://lrst.smartstream.ne.jp/30039/livestream/playlist.m3u8"
+  "FM Salus|https://lrst.smartstream.ne.jp/30048/livestream/playlist.m3u8"
 )
 
 SMARTSTREAM_ORIGIN="https://listenradio.jp"
@@ -38,7 +38,7 @@ probe_once() {
   body_file="$(mktemp)"
 
   local curl_args=(-s -o "$body_file" -w '%{http_code}' --max-time "$TIMEOUT" -A "$UA")
-  if [[ "$url" == *"mtist.as.smartstream.ne.jp"* ]]; then
+  if [[ "$url" == *"lrst.smartstream.ne.jp"* ]]; then
     curl_args+=(-H "Origin: ${SMARTSTREAM_ORIGIN}")
   fi
 
